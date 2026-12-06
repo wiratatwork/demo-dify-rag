@@ -1,0 +1,20 @@
+# Joins Dify's network so the HTTP node can reach http://sql-api:8000
+services:
+  sql-api:
+    container_name: sql-api
+    build: .
+    environment:
+      API_KEYS: ${API_KEYS}
+      DB_DEMO_URL: postgresql+psycopg://ro:ro_demo_pw@demo-db:5432/demo
+    networks: [dify]
+    depends_on: [demo-db]
+  demo-db:
+    container_name: demo-db
+    image: postgres:17-alpine
+    environment: {POSTGRES_PASSWORD: demo_admin_pw, POSTGRES_DB: demo}
+    volumes: [./seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro]
+    networks: [dify]
+networks:
+  dify:
+    name: dify_default
+    external: true
