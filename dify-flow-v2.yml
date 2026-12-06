@@ -1,0 +1,626 @@
+app:
+  name: ผู้ช่วยนโยบายบริษัท (RAG + DB)
+  mode: advanced-chat
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  description: 'แยกคำถาม: เอกสาร (knowledge base) / ยอดขาย (sql-api) / นอกขอบเขต'
+  use_icon_as_answer_icon: false
+kind: app
+version: 0.3.1
+dependencies: []
+workflow:
+  conversation_variables: []
+  environment_variables:
+  - id: 8f56e024-9ea1-4652-920c-e28f2dfe9d86
+    name: SQL_API_KEY
+    selector:
+    - env
+    - SQL_API_KEY
+    value: CHANGE_ME
+    value_type: secret
+    description: x-api-key ของแผนกขาย
+  features:
+    file_upload: {}
+    opening_statement: สวัสดีครับ ถามเรื่องนโยบายบริษัท หรือยอดขายสินค้าได้เลย
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - ลาพักร้อนได้กี่วันต่อปี
+    - ยอดขายแต่ละสินค้าเท่าไร
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    nodes:
+    - id: start
+      type: custom
+      position:
+        x: 40
+        y: 300
+      positionAbsolute:
+        x: 40
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: start
+        title: Start
+        desc: ''
+        variables: []
+    - id: classifier
+      type: custom
+      position:
+        x: 340
+        y: 300
+      positionAbsolute:
+        x: 340
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: question-classifier
+        title: แยกประเภทคำถาม
+        desc: ''
+        model:
+          provider: langgenius/gemini/google
+          name: gemini-3.5-flash-lite
+          mode: chat
+          completion_params: {}
+        query_variable_selector:
+        - sys
+        - query
+        instruction: ถ้าไม่แน่ใจว่าเป็นเรื่องนโยบายบริษัทหรือไม่ ให้เลือกหมวดนโยบายบริษัท
+        classes:
+        - id: '1'
+          name: คำถามเรื่องนโยบายบริษัท เช่น การลา WFH เบิกค่าใช้จ่าย ความปลอดภัยไอที ประกัน เงินเดือน เวลาทำงาน
+        - id: '2'
+          name: คำถามเรื่องยอดขายหรือสินค้า ที่ต้องดึงตัวเลขจากฐานข้อมูล
+        - id: '3'
+          name: เรื่องอื่นที่ไม่เกี่ยวกับสองหมวดข้างต้น
+        vision:
+          enabled: false
+    - id: kb
+      type: custom
+      position:
+        x: 680
+        y: 40
+      positionAbsolute:
+        x: 680
+        y: 40
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: knowledge-retrieval
+        title: ค้นเอกสาร
+        desc: ''
+        dataset_ids:
+        - 6b653d70-06c1-4419-ae3a-1a0d9cacef8d
+        retrieval_mode: multiple
+        query_variable_selector:
+        - sys
+        - query
+        metadata_filtering_mode: disabled
+        multiple_retrieval_config:
+          top_k: 4
+          score_threshold: 0.4
+          reranking_mode: weighted_score
+          reranking_enable: false
+          weights:
+            vector_setting:
+              vector_weight: 0.7
+              embedding_provider_name: langgenius/gemini/google
+              embedding_model_name: gemini-embedding-2
+            keyword_setting:
+              keyword_weight: 0.3
+    - id: has_docs
+      type: custom
+      position:
+        x: 980
+        y: 40
+      positionAbsolute:
+        x: 980
+        y: 40
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: if-else
+        title: พบเอกสารไหม
+        desc: ''
+        logical_operator: and
+        cases:
+        - case_id: has
+          logical_operator: and
+          conditions:
+          - variable_selector:
+            - kb
+            - result
+            comparison_operator: not empty
+            value: ''
+    - id: llm_doc
+      type: custom
+      position:
+        x: 1280
+        y: 0
+      positionAbsolute:
+        x: 1280
+        y: 0
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: llm
+        title: ตอบจากเอกสาร
+        desc: ''
+        model:
+          provider: langgenius/gemini/google
+          name: gemini-3.5-flash-lite
+          mode: chat
+          completion_params: {}
+        memory: &id001
+          query_prompt_template: '{{#sys.query#}}
+
+
+            {{#sys.files#}}'
+          role_prefix:
+            assistant: ''
+            user: ''
+          window:
+            enabled: true
+            size: 6
+        vision:
+          enabled: false
+        context:
+          enabled: true
+          variable_selector:
+          - kb
+          - result
+        prompt_template:
+        - id: 0d1f95d1-c0c4-4626-a1a7-6cfe7bef57d3
+          role: system
+          text: 'คุณเป็นผู้ช่วยตอบคำถามเรื่องนโยบายบริษัท
+
+            ตอบจากข้อมูลอ้างอิงด้านล่างเท่านั้น ตอบสั้นและตรงคำถาม เป็นภาษาไทย
+
+            ถ้าข้อมูลอ้างอิงไม่มีคำตอบ ให้ตอบว่า "ไม่พบข้อมูลในเอกสาร" ห้ามเดาหรือใช้ความรู้ภายนอก
+
+
+            ข้อมูลอ้างอิง:
+
+            {{#context#}}'
+    - id: ans_doc
+      type: custom
+      position:
+        x: 1580
+        y: 0
+      positionAbsolute:
+        x: 1580
+        y: 0
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: answer
+        title: คำตอบ (เอกสาร)
+        desc: ''
+        answer: '{{#llm_doc.text#}}'
+        variables: []
+    - id: ans_nodoc
+      type: custom
+      position:
+        x: 1280
+        y: 200
+      positionAbsolute:
+        x: 1280
+        y: 200
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: answer
+        title: ไม่พบข้อมูล
+        desc: ''
+        answer: ไม่พบข้อมูลในเอกสาร
+        variables: []
+    - id: sales_api
+      type: custom
+      position:
+        x: 1280
+        y: 520
+      positionAbsolute:
+        x: 1280
+        y: 520
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: http-request
+        title: เรียก sql-api (ยอดขายรายสินค้า)
+        desc: ''
+        method: post
+        url: http://sql-api:8000/query/sales_total_by_product
+        authorization:
+          type: no-auth
+        headers: 'x-api-key:{{#env.SQL_API_KEY#}}
+
+          Content-Type:application/json'
+        params: ''
+        body:
+          type: json
+          data:
+          - key: ''
+            type: text
+            value: '{}'
+        timeout:
+          connect: 10
+          read: 30
+          write: 30
+        ssl_verify: true
+    - id: llm_sales
+      type: custom
+      position:
+        x: 1580
+        y: 520
+      positionAbsolute:
+        x: 1580
+        y: 520
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: llm
+        title: สรุปยอดขาย
+        desc: ''
+        model:
+          provider: langgenius/gemini/google
+          name: gemini-3.5-flash-lite
+          mode: chat
+          completion_params: {}
+        memory: *id001
+        vision:
+          enabled: false
+        context: &id002
+          enabled: false
+          variable_selector: []
+        prompt_template:
+        - id: 5e9534a6-b07b-437e-a6ef-cfe1c50851eb
+          role: system
+          text: 'ตอบคำถามผู้ใช้เป็นภาษาไทยสั้น ๆ โดยใช้เฉพาะข้อมูลยอดขายด้านล่าง ห้ามเดา
+
+            ถ้า status ไม่ใช่ 200 หรือไม่มีข้อมูล ให้บอกว่าดึงข้อมูลไม่สำเร็จ
+
+
+            status: {{#sales_api.status_code#}}
+
+            ข้อมูล (JSON): {{#sales_api.body#}}'
+    - id: ans_sales
+      type: custom
+      position:
+        x: 1880
+        y: 520
+      positionAbsolute:
+        x: 1880
+        y: 520
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: answer
+        title: คำตอบ (ยอดขาย)
+        desc: ''
+        answer: '{{#llm_sales.text#}}'
+        variables: []
+    - id: extract
+      type: custom
+      position:
+        x: 680
+        y: 340
+      positionAbsolute:
+        x: 680
+        y: 340
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: parameter-extractor
+        title: ดึงชื่อลูกค้า
+        desc: ''
+        model:
+          provider: langgenius/gemini/google
+          name: gemini-3.5-flash-lite
+          mode: chat
+          completion_params: {}
+        query:
+        - sys
+        - query
+        parameters:
+        - name: customer
+          type: string
+          required: false
+          description: ชื่อลูกค้าที่ถามถึง เป็นตัวพิมพ์เล็กภาษาอังกฤษ เช่น acme ถ้าไม่มีชื่อลูกค้าให้เว้นว่าง
+        instruction: ดึงชื่อลูกค้าจากคำถาม ถ้าถามยอดรวมทั้งหมดโดยไม่ระบุลูกค้า ให้ปล่อย customer ว่าง
+        reasoning_mode: prompt
+        vision:
+          enabled: false
+    - id: has_customer
+      type: custom
+      position:
+        x: 980
+        y: 340
+      positionAbsolute:
+        x: 980
+        y: 340
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: if-else
+        title: ระบุลูกค้าไหม
+        desc: ''
+        logical_operator: and
+        cases:
+        - case_id: has
+          logical_operator: and
+          conditions:
+          - variable_selector:
+            - extract
+            - customer
+            comparison_operator: not empty
+            value: ''
+    - id: sales_cust
+      type: custom
+      position:
+        x: 1280
+        y: 340
+      positionAbsolute:
+        x: 1280
+        y: 340
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: http-request
+        title: เรียก sql-api (ออเดอร์ตามลูกค้า)
+        desc: ''
+        method: post
+        url: http://sql-api:8000/query/orders_by_customer
+        authorization:
+          type: no-auth
+        headers: 'x-api-key:{{#env.SQL_API_KEY#}}
+
+          Content-Type:application/json'
+        params: ''
+        body:
+          type: json
+          data:
+          - key: ''
+            type: text
+            value: '{"customer": "{{#extract.customer#}}"}'
+        timeout:
+          connect: 10
+          read: 30
+          write: 30
+        ssl_verify: true
+    - id: llm_cust
+      type: custom
+      position:
+        x: 1580
+        y: 340
+      positionAbsolute:
+        x: 1580
+        y: 340
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: llm
+        title: สรุปออเดอร์ลูกค้า
+        desc: ''
+        model:
+          provider: langgenius/gemini/google
+          name: gemini-3.5-flash-lite
+          mode: chat
+          completion_params: {}
+        memory: *id001
+        vision:
+          enabled: false
+        context: *id002
+        prompt_template:
+        - id: 243bfd79-a3bc-4613-8304-37d17513bf34
+          role: system
+          text: 'ตอบคำถามผู้ใช้เป็นภาษาไทยเป็นประโยคสั้น ๆ โดยใช้เฉพาะข้อมูลออเดอร์ด้านล่าง ห้ามเดา
+
+            ถ้า status ไม่ใช่ 200 ให้บอกว่าดึงข้อมูลไม่สำเร็จ ไม่ต้องอธิบายเพิ่ม
+
+            ถ้า status เป็น 200 แต่ไม่มีแถวข้อมูล ให้ตอบว่าไม่พบข้อมูลของลูกค้ารายนี้
+
+
+            ลูกค้า: {{#extract.customer#}}
+
+            status: {{#sales_cust.status_code#}}
+
+            ข้อมูล (JSON): {{#sales_cust.body#}}'
+    - id: ans_cust
+      type: custom
+      position:
+        x: 1880
+        y: 340
+      positionAbsolute:
+        x: 1880
+        y: 340
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: answer
+        title: คำตอบ (ออเดอร์ลูกค้า)
+        desc: ''
+        answer: '{{#llm_cust.text#}}'
+        variables: []
+    - id: ans_other
+      type: custom
+      position:
+        x: 680
+        y: 700
+      positionAbsolute:
+        x: 680
+        y: 700
+      sourcePosition: right
+      targetPosition: left
+      width: 242
+      data:
+        type: answer
+        title: นอกขอบเขต
+        desc: ''
+        variables: []
+        answer: ขออภัย ผมตอบได้เฉพาะเรื่องนโยบายบริษัทและข้อมูลยอดขายเท่านั้น
+    edges:
+    - id: start-source-classifier
+      type: custom
+      source: start
+      sourceHandle: source
+      target: classifier
+      targetHandle: target
+      data:
+        sourceType: start
+        targetType: question-classifier
+    - id: classifier-1-kb
+      type: custom
+      source: classifier
+      sourceHandle: '1'
+      target: kb
+      targetHandle: target
+      data:
+        sourceType: question-classifier
+        targetType: knowledge-retrieval
+    - id: classifier-2-extract
+      type: custom
+      source: classifier
+      sourceHandle: '2'
+      target: extract
+      targetHandle: target
+      data:
+        sourceType: question-classifier
+        targetType: parameter-extractor
+    - id: classifier-3-ans_other
+      type: custom
+      source: classifier
+      sourceHandle: '3'
+      target: ans_other
+      targetHandle: target
+      data:
+        sourceType: question-classifier
+        targetType: answer
+    - id: kb-source-has_docs
+      type: custom
+      source: kb
+      sourceHandle: source
+      target: has_docs
+      targetHandle: target
+      data:
+        sourceType: knowledge-retrieval
+        targetType: if-else
+    - id: has_docs-has-llm_doc
+      type: custom
+      source: has_docs
+      sourceHandle: has
+      target: llm_doc
+      targetHandle: target
+      data:
+        sourceType: if-else
+        targetType: llm
+    - id: has_docs-false-ans_nodoc
+      type: custom
+      source: has_docs
+      sourceHandle: 'false'
+      target: ans_nodoc
+      targetHandle: target
+      data:
+        sourceType: if-else
+        targetType: answer
+    - id: llm_doc-source-ans_doc
+      type: custom
+      source: llm_doc
+      sourceHandle: source
+      target: ans_doc
+      targetHandle: target
+      data:
+        sourceType: llm
+        targetType: answer
+    - id: extract-source-has_customer
+      type: custom
+      source: extract
+      sourceHandle: source
+      target: has_customer
+      targetHandle: target
+      data:
+        sourceType: parameter-extractor
+        targetType: if-else
+    - id: has_customer-has-sales_cust
+      type: custom
+      source: has_customer
+      sourceHandle: has
+      target: sales_cust
+      targetHandle: target
+      data:
+        sourceType: if-else
+        targetType: http-request
+    - id: has_customer-false-sales_api
+      type: custom
+      source: has_customer
+      sourceHandle: 'false'
+      target: sales_api
+      targetHandle: target
+      data:
+        sourceType: if-else
+        targetType: http-request
+    - id: sales_cust-source-llm_cust
+      type: custom
+      source: sales_cust
+      sourceHandle: source
+      target: llm_cust
+      targetHandle: target
+      data:
+        sourceType: http-request
+        targetType: llm
+    - id: llm_cust-source-ans_cust
+      type: custom
+      source: llm_cust
+      sourceHandle: source
+      target: ans_cust
+      targetHandle: target
+      data:
+        sourceType: llm
+        targetType: answer
+    - id: sales_api-source-llm_sales
+      type: custom
+      source: sales_api
+      sourceHandle: source
+      target: llm_sales
+      targetHandle: target
+      data:
+        sourceType: http-request
+        targetType: llm
+    - id: llm_sales-source-ans_sales
+      type: custom
+      source: llm_sales
+      sourceHandle: source
+      target: ans_sales
+      targetHandle: target
+      data:
+        sourceType: llm
+        targetType: answer
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.6
