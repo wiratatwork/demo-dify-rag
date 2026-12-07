@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { passes, summarize } from './agent-eval.mjs'
+import { confirmed, passes, summarize } from './agent-eval.mjs'
 
 test('summarize: ใช้ thought ล่าสุดต่อ id และแยกเครื่องมือที่เรียกพร้อมกัน', () => {
   const { calls, answer } = summarize([
@@ -19,4 +19,12 @@ test('passes: ต้องครบและไม่เกิน', () => {
   assert.ok(!passes({ expect: [] }, kb))
   assert.ok(passes({ expect: [], allow: ['kb'] }, kb))
   assert.ok(!passes({ expect: ['kb', 'ddgo_search'] }, kb))
+})
+
+test('confirmed: จับ confirm=true ของเครื่องมือที่ถูกเรียก', () => {
+  const call = (confirm) => [{ name: 'create_booking', input: JSON.stringify({ create_booking: { confirm } }) }]
+  assert.ok(confirmed(call(true)))
+  assert.ok(confirmed(call('True')))
+  assert.ok(!confirmed(call(false)))
+  assert.ok(!confirmed([{ name: 'list_room_types', input: '' }]))
 })

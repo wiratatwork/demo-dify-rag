@@ -1,0 +1,17 @@
+# เข้า network ของ Dify เพื่อให้เรียก http://booking-mcp:8000/mcp ได้ ไม่เปิด port ออก host
+services:
+  booking-mcp:
+    container_name: booking-mcp
+    build: .
+    environment:
+      BOOKING_MCP_TOKEN: ${BOOKING_MCP_TOKEN}
+      TZ: Asia/Bangkok  # "วันนี้" ของการจองต้องเป็นเวลาไทย
+    volumes: [booking-data:/data]
+    networks: [dify]
+    restart: unless-stopped
+volumes:
+  booking-data:
+networks:
+  dify:
+    name: dify_default
+    external: true

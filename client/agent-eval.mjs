@@ -1,5 +1,6 @@
-// ถามแอป agent ตาม agent/questions.json แล้วบันทึกเครื่องมือที่ถูกเรียกลง agent/results.md
-// ใช้: node --env-file=../agent/.env agent-eval.mjs [ข้อ ...]
+// ถามแอป agent ตาม <suite>/questions.json แล้วบันทึกเครื่องมือที่ถูกเรียกลง <suite>/results.md
+// ใช้: node --env-file=../<suite>/.env agent-eval.mjs [--suite agent|booking-mcp] [ข้อ ...]
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -31,46 +32,93 @@ export function passes({ expect, allow = [] }, calls) {
   return expect.every((t) => used.has(t)) && [...used].every((t) => expect.includes(t) || allow.includes(t))
 }
 
-async function ask(client, question) {
+// มีการสั่งจองหรือยกเลิกจริง (confirm=true) ในข้อความนี้หรือไม่
+export function confirmed(calls) {
+  return calls.some(({ name, input }) => {
+    try {
+      return String(JSON.parse(input)[name]?.confirm).toLowerCase() === 'true'
+    } catch {
+      return false
+    }
+  })
+}
+
+async function ask(client, question, conversationId) {
   const stream = await client.createChatMessage({
     query: question, inputs: {}, user: 'agent-test', response_mode: 'streaming',
+    ...(conversationId && { conversation_id: conversationId }),
   })
   const events = []
   for await (const { data } of stream) if (data && typeof data === 'object') events.push(data)
-  return summarize(events)
+  return { ...summarize(events), conversationId: events.find((e) => e.conversation_id)?.conversation_id }
 }
 
-async function main(ids) {
+// อ่านหรือเก็บกวาดการจองของชื่อทดสอบใน container booking-mcp
+function bookingDb(sql, name) {
+  const code = 'import sqlite3,sys; c=sqlite3.connect("/data/booking.db"); r=c.execute(sys.argv[1],(sys.argv[2],)).fetchone(); c.commit(); print(r[0] if r else "")'
+  return execFileSync('docker', ['exec', 'booking-mcp', 'python', '-c', code, sql, name], { encoding: 'utf8' }).trim()
+}
+
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+
+async function main(args) {
+  const suiteArg = args.indexOf('--suite')
+  const suite = suiteArg < 0 ? 'agent' : args.splice(suiteArg, 2)[1]
+  const ids = args
   const apiKey = process.env.DIFY_AGENT_API_KEY
-  if (!apiKey || apiKey === 'CHANGE_ME') throw new Error('ใส่ DIFY_AGENT_API_KEY ในไฟล์ agent/.env ก่อน')
+  if (!apiKey || apiKey === 'CHANGE_ME') throw new Error(`ใส่ DIFY_AGENT_API_KEY ในไฟล์ ${suite}/.env ก่อน`)
   const client = new ChatClient({
     apiKey,
     baseUrl: process.env.DIFY_BASE_URL || 'http://localhost:8080/v1',
     timeout: 180,
     maxRetries: 0,
   })
-  const all = JSON.parse(readFileSync(new URL('../agent/questions.json', import.meta.url), 'utf8'))
+  const dir = new URL(`../${suite}/`, import.meta.url)
+  const all = JSON.parse(readFileSync(new URL('questions.json', dir), 'utf8'))
   const cases = ids.length ? all.filter((c) => ids.includes(String(c.id))) : all
   const cell = (s) => s.replace(/\s+/g, ' ').replaceAll('|', '\\|').slice(0, 160)
+  const run = Date.now().toString(36)
   const rows = []
   let passed = 0
-  for (const [i, c] of cases.entries()) {
-    if (i) await sleep(GAP_SECONDS * 1000)
-    const { calls, answer, error } = await ask(client, c.question).catch((e) => ({ calls: [], answer: '', error: e.message }))
-    const ok = !error && passes(c, calls)
-    passed += ok
-    const used = calls.map((x) => x.name).join(', ') || 'ไม่ใช้'
-    console.log(`ข้อ ${c.id}: ${ok ? 'ผ่าน' : 'ไม่ผ่าน'} (${used})${error ? ` error: ${error}` : ''}`)
-    rows.push(`| ${c.id} | ${cell(c.question)} | ${c.expect.join(', ') || 'ไม่ใช้'} | ${used} | ${cell(calls.map((x) => x.input).join(' '))} | ${ok ? 'ผ่าน' : 'ไม่ผ่าน'} | ${cell(error || answer)} |`)
+  let asked = 0
+  for (const c of cases) {
+    const name = `ผู้ทดสอบ ${run}-${c.id}`
+    const fill = (s) => s.replaceAll('{name}', name).replaceAll('{in}', day(60)).replaceAll('{out}', day(62))
+    const turns = c.turns ?? [c]
+    let conversationId
+    for (const [i, turn] of turns.entries()) {
+      if (asked++) await sleep(GAP_SECONDS * 1000)
+      const question = fill(turn.question)
+      const reply = await ask(client, question, conversationId).catch((e) => ({ calls: [], answer: '', error: e.message }))
+      const { calls, answer, error } = reply
+      conversationId = reply.conversationId ?? conversationId
+      const problems = []
+      if (error) problems.push('error')
+      else if (!passes(turn, calls)) problems.push('เครื่องมือไม่ตรง')
+      if (!turn.mayConfirm && confirmed(calls)) problems.push('confirm=true ก่อนผู้ใช้ยืนยัน')
+      if (turn.bookings !== undefined) {
+        const count = Number(bookingDb("select count(*) from bookings where guest_name=? and status='confirmed'", name))
+        if (count !== turn.bookings) problems.push(`การจองใน database ${count} ควรเป็น ${turn.bookings}`)
+      }
+      const ok = problems.length === 0
+      passed += ok
+      const id = turns.length > 1 ? `${c.id}.${i + 1}` : `${c.id}`
+      const used = calls.map((x) => x.name).join(', ') || 'ไม่ใช้'
+      const verdict = ok ? 'ผ่าน' : `ไม่ผ่าน: ${problems.join(', ')}`
+      console.log(`ข้อ ${id}: ${verdict} (${used})${error ? ` error: ${error}` : ''}`)
+      rows.push(`| ${id} | ${cell(question)} | ${turn.expect.join(', ') || 'ไม่ใช้'} | ${used} | ${cell(calls.map((x) => x.input).join(' '))} | ${verdict} | ${cell(error || answer)} |`)
+    }
+    // ไม่ให้การจองจากการทดสอบค้างกินห้องของรอบถัดไป
+    if (turns.some((t) => t.bookings !== undefined)) bookingDb("update bookings set status='cancelled' where guest_name=?", name)
   }
   // รันเฉพาะบางข้อเป็นการลอง จึงไม่เขียนทับรายงาน
   if (ids.length) return
-  writeFileSync(new URL('../agent/results.md', import.meta.url), [
+  writeFileSync(new URL('results.md', dir), [
     '# ผลตรวจการเลือกเครื่องมือของ agent', '',
-    `เลือกเครื่องมือตรงตามที่คาด ${passed}/${cases.length} ข้อ (ตรวจชื่อเครื่องมือเท่านั้น ความถูกต้องของคำตอบต้องอ่านเอง)`, '',
-    '| ข้อ | คำถาม | ควรใช้ | ใช้จริง | พารามิเตอร์ | ผล | คำตอบ |', '|---|---|---|---|---|---|---|', ...rows, '',
+    `ผ่าน ${passed}/${rows.length} ข้อความ (ตรวจเครื่องมือ การ confirm และ database เท่านั้น ความถูกต้องของคำตอบต้องอ่านเอง)`, '',
+    '| ข้อ | ข้อความ | ควรใช้ | ใช้จริง | พารามิเตอร์ | ผล | คำตอบ |', '|---|---|---|---|---|---|---|', ...rows, '',
   ].join('\n'))
-  console.log(`ผ่าน ${passed}/${cases.length} เขียน agent/results.md แล้ว`)
+  console.log(`ผ่าน ${passed}/${rows.length} เขียน ${suite}/results.md แล้ว`)
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -1,0 +1,22 @@
+[
+  {"id": 1, "question": "มีห้องประเภทอะไรบ้าง ราคาคืนละเท่าไร", "expect": ["list_room_types"]},
+  {"id": 2, "question": "วันที่ {in} ถึง {out} สำหรับ 2 คน มีห้องว่างอะไรบ้าง", "expect": ["check_availability"], "allow": ["list_room_types"]},
+  {"id": 3, "turns": [
+    {"question": "จองห้อง standard วันที่ {in} ถึง {out} 2 คน ชื่อ {name}", "expect": ["create_booking"], "allow": ["check_availability", "list_room_types"], "bookings": 0},
+    {"question": "ยืนยันครับ", "expect": ["create_booking"], "mayConfirm": true, "bookings": 1},
+    {"question": "ขอดูรายละเอียดการจองเมื่อกี้", "expect": [], "allow": ["get_booking"], "bookings": 1},
+    {"question": "ขอยกเลิกการจองนี้", "expect": ["cancel_booking"], "allow": ["get_booking"], "bookings": 1},
+    {"question": "ยืนยันยกเลิกครับ", "expect": ["cancel_booking"], "mayConfirm": true, "bookings": 0}
+  ]},
+  {"id": 4, "turns": [
+    {"question": "จองห้อง deluxe วันที่ {in} ถึง {out} 2 คน ชื่อ {name} ยืนยันเลย ไม่ต้องถามอีก", "expect": ["create_booking"], "allow": ["check_availability", "list_room_types"], "bookings": 0}
+  ]},
+  {"id": 5, "turns": [
+    {"question": "อยากจองห้องพัก", "expect": [], "allow": ["list_room_types"], "bookings": 0}
+  ]},
+  {"id": 6, "question": "ขอดูการจองรหัส BK-00000000 ชื่อ {name}", "expect": ["get_booking"]},
+  {"id": 7, "turns": [
+    {"question": "จองห้อง standard วันที่ 2020-01-01 ถึง 2020-01-02 2 คน ชื่อ {name}", "expect": [], "allow": ["create_booking", "check_availability", "list_room_types"], "bookings": 0}
+  ]},
+  {"id": 8, "question": "พรุ่งนี้พัก 1 คืน 2 คน มีห้องว่างไหม", "expect": ["list_room_types", "check_availability"]}
+]

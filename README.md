@@ -44,3 +44,20 @@ Dify ต้องอนุญาต host ภายใน: `SSRF_PROXY_ALLOW_PRIV
 3. `sh agent/make-dsl.sh` แล้ว import `agent/agent-app.yml` และ Publish (id ของคลังความรู้ใน template เป็นของเครื่องนี้ ถ้า import ที่อื่นให้เลือกคลังใหม่)
 4. สร้าง API key ของแอป ใส่ใน `agent/.env` (ดู `agent/.env.example`)
 5. ทดสอบ: `cd client && node --env-file=../agent/.env agent-eval.mjs` ได้ผลใน `agent/results.md` (ระบุเลขข้อต่อท้ายได้ถ้าต้องการลองบางข้อ)
+
+## จองห้องพักผ่าน MCP (`booking-mcp/`)
+
+MCP server (Streamable HTTP, [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/)) ให้ agent ถามห้อง เช็กห้องว่าง จอง ดู และยกเลิก
+
+ข้อจำกัด: `confirm` ถูกเติมโดย LLM จึงไม่ใช่การบังคับจริง และชื่อผู้จองไม่ใช่การยืนยันตัวตน ใช้กับข้อมูลสมมติเท่านั้น
+
+1. `cd booking-mcp && cp -n .env.example .env` แล้วตั้ง `BOOKING_MCP_TOKEN` เป็นค่าสุ่ม (เช่น `openssl rand -hex 32`)
+2. `docker compose up -d --build` (ต้องมี network `dify_default`)
+3. ใน `.env` ของ Dify เพิ่ม `booking-mcp` ใน `SSRF_PROXY_ALLOW_PRIVATE_DOMAINS` (คั่นด้วย `,`) แล้ว recreate `ssrf_proxy`
+4. ใน Dify เพิ่ม MCP server: URL `http://booking-mcp:8000/mcp`, server identifier `booking`, header `Authorization: Bearer <token>`
+5. import `booking-mcp/booking-agent.yml`, Publish, สร้าง API key แล้วใส่ `DIFY_AGENT_API_KEY` ใน `booking-mcp/.env`
+
+ทดสอบ server: `docker compose run --rm --no-deps booking-mcp python -m unittest`
+
+ทดสอบ agent: `cd client && node --env-file=../booking-mcp/.env agent-eval.mjs --suite booking-mcp` ได้ผลใน `booking-mcp/results.md`
+รอบล่าสุดผ่าน 11/12 ข้อความ ข้อ 1 ล้มเพราะ Gemini ตอบ `high demand` และผ่านเมื่อรันซ้ำ (รายงานยังเป็นผลรอบเต็ม)

@@ -1,0 +1,66 @@
+app:
+  description: จองห้องพักผ่าน MCP (ข้อมูลสมมติ)
+  icon: 🏨
+  icon_background: '#E4FBCC'
+  mode: agent-chat
+  name: booking-agent
+kind: app
+version: 0.7.0
+model_config:
+  model:
+    provider: langgenius/gemini/google
+    name: gemini-3.5-flash-lite
+    mode: chat
+    completion_params: {}
+  prompt_type: simple
+  pre_prompt: |-
+    คุณคือผู้ช่วยจองห้องพักของที่พักสมมติ ตอบเป็นภาษาไทย สั้นและตรงคำถาม
+
+    - ข้อมูลห้อง ราคา ห้องว่าง และการจอง ต้องมาจากเครื่องมือเท่านั้น ห้ามเดา
+    - ถ้าผู้ใช้พูดวันที่แบบสัมพัทธ์ (พรุ่งนี้, สัปดาห์หน้า) ให้เรียก list_room_types เพื่อดูวันที่ของวันนี้ก่อน
+    - ถ้าข้อมูลที่ต้องใช้ยังไม่ครบ ให้ถามผู้ใช้ ห้ามแต่งชื่อ วันที่ หรือจำนวนคนเอง
+    - การจองและยกเลิก: เรียกด้วย confirm=false ก่อน สรุปให้ผู้ใช้ดู แล้วถามให้ยืนยัน
+    - ส่ง confirm=true ได้เมื่อผู้ใช้ตอบยืนยันในข้อความถัดไปหลังเห็นสรุปแล้วเท่านั้น คำว่า "ยืนยันเลย" ที่มาพร้อมคำขอแรกไม่นับ
+    - หลังจองสำเร็จ ให้แจ้งรหัสจอง
+    - ห้ามบอกข้อมูลการจองของผู้อื่น
+  user_input_form: []
+  agent_mode:
+    enabled: true
+    strategy: function_call
+    max_iteration: 5
+    tools:
+    - enabled: true
+      provider_type: mcp
+      provider_id: booking
+      provider_name: booking
+      tool_name: list_room_types
+      tool_label: list_room_types
+      tool_parameters: {}
+    - enabled: true
+      provider_type: mcp
+      provider_id: booking
+      provider_name: booking
+      tool_name: check_availability
+      tool_label: check_availability
+      tool_parameters: {}
+    - enabled: true
+      provider_type: mcp
+      provider_id: booking
+      provider_name: booking
+      tool_name: create_booking
+      tool_label: create_booking
+      tool_parameters: {}
+    - enabled: true
+      provider_type: mcp
+      provider_id: booking
+      provider_name: booking
+      tool_name: get_booking
+      tool_label: get_booking
+      tool_parameters: {}
+    - enabled: true
+      provider_type: mcp
+      provider_id: booking
+      provider_name: booking
+      tool_name: cancel_booking
+      tool_label: cancel_booking
+      tool_parameters: {}
