@@ -18,6 +18,15 @@ node --env-file=.env ask.mjs "ลาพักร้อนได้กี่ว�
 npm test
 ```
 
+## วัดคุณภาพ RAG (`eval/`)
+รอบ 1 วัดการค้นคืน 12 ชุด (ไม่ใช้ LLM), รอบ 2 ใช้ [Ragas](https://docs.ragas.io) กับ 2 ชุดที่ดีสุด ผลอยู่ใน `eval/results.md`
+```bash
+cd eval && cp -n .env.example .env       # ใส่ Knowledge API key และ Google API key
+docker compose run --rm --build eval retrieval
+docker compose run --rm eval answers
+```
+ลบ `eval/results/` เมื่อต้องการรันใหม่ทั้งหมด
+
 ## รัน sql-api
 ```bash
 cd sql-api && cp .env.example .env   # ใส่ API_KEYS จริง

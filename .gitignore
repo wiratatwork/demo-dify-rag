@@ -3,4 +3,6 @@ src/
 *.env
 !.env.example
 node_modules/
+__pycache__/
+eval/results/
 .DS_Store

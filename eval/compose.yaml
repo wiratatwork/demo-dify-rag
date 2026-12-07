@@ -1,0 +1,14 @@
+services:
+  eval:
+    build: .
+    image: rag-eval
+    entrypoint: [python, evaluate.py]
+    working_dir: /app
+    env_file: .env
+    environment: {DOCS_DIR: /docs}
+    volumes: [".:/app", "../sample-docs:/docs:ro"]
+    networks: [dify]
+networks:
+  dify:
+    name: dify_default
+    external: true
