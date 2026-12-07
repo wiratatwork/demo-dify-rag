@@ -33,3 +33,14 @@ cd sql-api && cp .env.example .env   # ใส่ API_KEYS จริง
 docker compose up -d --build         # ต้องมี network dify_default (Dify รันอยู่)
 ```
 Dify ต้องอนุญาต host ภายใน: `SSRF_PROXY_ALLOW_PRIVATE_DOMAINS=sql-api`
+
+## Agent เลือกเครื่องมือ (`agent/`)
+
+แอป agent เลือกระหว่างคลัง `นโยบายบริษัท`, sql-api (แผนก sales) และ DuckDuckGo
+คำค้นเว็บถูกส่งออกนอกเครื่อง ใช้กับข้อมูลสมมติเท่านั้น
+
+1. ติดตั้ง plugin `langgenius/duckduckgo`
+2. สร้าง custom tool ชื่อ `sql_api_sales` จาก `agent/sql-api-sales.yaml` ตั้ง Authorization เป็น API key ใน header `X-API-Key` (key แผนก sales)
+3. `sh agent/make-dsl.sh` แล้ว import `agent/agent-app.yml` และ Publish (id ของคลังความรู้ใน template เป็นของเครื่องนี้ ถ้า import ที่อื่นให้เลือกคลังใหม่)
+4. สร้าง API key ของแอป ใส่ใน `agent/.env` (ดู `agent/.env.example`)
+5. ทดสอบ: `cd client && node --env-file=../agent/.env agent-eval.mjs` ได้ผลใน `agent/results.md` (ระบุเลขข้อต่อท้ายได้ถ้าต้องการลองบางข้อ)

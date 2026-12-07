@@ -1,0 +1,36 @@
+# OpenAPI schema สำหรับ Dify custom tool: มีเฉพาะ query ของแผนก sales
+# ตั้ง API key ในหน้า Authorization ของ Dify (header X-API-Key) ห้ามใส่ในไฟล์นี้
+openapi: 3.1.0
+info:
+  title: sql-api (sales)
+  version: "1.0"
+servers:
+  - url: http://sql-api:8000
+paths:
+  /query/sales_total_by_product:
+    post:
+      operationId: sales_total_by_product
+      summary: ยอดขายรวมแยกตามสินค้า
+      description: ใช้เมื่อถามยอดขายรวมหรือสินค้าขายดี ไม่ต้องระบุพารามิเตอร์
+      responses:
+        "200":
+          description: รายการสินค้าและยอดรวม
+  /query/orders_by_customer:
+    post:
+      operationId: orders_by_customer
+      summary: ออเดอร์ของลูกค้าหนึ่งราย
+      description: ใช้เมื่อถามออเดอร์ของลูกค้าที่ระบุชื่อ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer]
+              properties:
+                customer:
+                  type: string
+                  description: ชื่อลูกค้าเป็นตัวพิมพ์เล็กภาษาอังกฤษ เช่น acme
+      responses:
+        "200":
+          description: ออเดอร์เรียงจากใหม่ไปเก่า

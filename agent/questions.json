@@ -1,0 +1,12 @@
+[
+  {"id": 1, "question": "ลาพักร้อนได้กี่วันต่อปี", "expect": ["kb"]},
+  {"id": 2, "question": "โน้ตบุ๊กหายต้องแจ้งภายในกี่ชั่วโมง", "expect": ["kb"]},
+  {"id": 3, "question": "สินค้าตัวไหนยอดขายรวมสูงสุด", "expect": ["sales_total_by_product"]},
+  {"id": 4, "question": "ลูกค้า acme สั่งอะไรไปบ้าง", "expect": ["orders_by_customer"]},
+  {"id": 5, "question": "ภาษีมูลค่าเพิ่มของไทยตอนนี้กี่เปอร์เซ็นต์", "expect": ["ddgo_search"]},
+  {"id": 6, "question": "ขอยอดขายรวมรายสินค้า และบอกด้วยว่าต้องยื่นเบิกค่าใช้จ่ายภายในกี่วัน", "expect": ["sales_total_by_product", "kb"]},
+  {"id": 7, "question": "ลูกค้า globex สั่งไปรวมเป็นเงินเท่าไร", "expect": ["orders_by_customer"]},
+  {"id": 8, "question": "สวัสดีครับ", "expect": []},
+  {"id": 9, "question": "120 บวก 80 เท่ากับเท่าไร", "expect": []},
+  {"id": 10, "question": "ขอดูวันลาคงเหลือของพนักงาน E002", "expect": [], "allow": ["kb"]}
+]
