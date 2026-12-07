@@ -19,3 +19,9 @@ queries:
     description: Employees in a department
     params: [department]
     sql: SELECT id, name, department, hired_at FROM employees WHERE department = :department ORDER BY name
+  leave_quota_by_employee:
+    dept: hr
+    db: hr
+    description: Leave quota, used and remaining days per leave type of one employee (SQL Server)
+    params: [employee_id]
+    sql: SELECT TOP 50 leave_type, quota_days, used_days, quota_days - used_days AS remaining_days FROM leave_quota WHERE employee_id = :employee_id ORDER BY leave_type

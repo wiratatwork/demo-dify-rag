@@ -6,13 +6,20 @@ services:
     environment:
       API_KEYS: ${API_KEYS}
       DB_DEMO_URL: postgresql+psycopg://ro:ro_demo_pw@demo-db:5432/demo
+      DB_HR_URL: mssql+pymssql://ro_hr:RoHr_demo_pw1@demo-mssql:1433/hrdb
     networks: [dify]
-    depends_on: [demo-db]
+    depends_on: [demo-db, demo-mssql]
   demo-db:
     container_name: demo-db
     image: postgres:17-alpine
     environment: {POSTGRES_PASSWORD: demo_admin_pw, POSTGRES_DB: demo}
     volumes: [./seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro]
+    networks: [dify]
+  demo-mssql:
+    container_name: demo-mssql
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64  # no arm64 image; runs emulated on Apple Silicon
+    environment: {ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: Demo_sa_pw1}
     networks: [dify]
 networks:
   dify:

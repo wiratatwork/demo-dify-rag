@@ -10,6 +10,14 @@ Dify chatflow: ถามนโยบายบริษัท (RAG จากเ�
 - `sample-docs/` เอกสารตัวอย่าง (ข้อมูลสมมติ)
 - `test-questions.md`, `challenges.md` ชุดทดสอบและโจทย์ศึกษา
 
+## ถามผ่าน API (`client/`)
+ใช้ [SDK ทางการ `dify-client`](https://www.npmjs.com/package/dify-client), ต้องใช้ Node 20.6 ขึ้นไป (`--env-file`)
+```bash
+cd client && npm ci && cp .env.example .env   # ใส่ API key ของแอป (หน้า API Access)
+node --env-file=.env ask.mjs "ลาพักร้อนได้กี่วัน"
+npm test
+```
+
 ## รัน sql-api
 ```bash
 cd sql-api && cp .env.example .env   # ใส่ API_KEYS จริง
